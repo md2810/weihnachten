@@ -1,0 +1,6 @@
+.build/
+.bsp/
+xtool/
+dist/
+Package.resolved
+*.xcodeproj/

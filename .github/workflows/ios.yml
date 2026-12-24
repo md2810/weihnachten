@@ -1,0 +1,130 @@
+name: iOS-App
+
+# Läuft auf dem eigenen Mac. Das Repo ist öffentlich, deshalb gibt es hier bewusst keinen
+# pull_request-Auslöser: Fremder Code darf nie auf diesem Rechner starten.
+on:
+  workflow_dispatch:
+  push:
+    branches: [swift-rewrite]
+    paths:
+      - "WeihnachtenSwift/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+    working-directory: WeihnachtenSwift
+
+env:
+  # Auf dem Mac arbeitet auch der Cruisy-Runner. Wartet, bis dessen Build oder Simulator-Test fertig ist.
+  WAIT_FOR_MAC: |
+    for i in $(seq 1 60); do
+      pgrep -x xcodebuild >/dev/null || exit 0
+      [ $((i % 6)) -eq 1 ] && echo "Ein anderer Build läuft noch, Last: $(sysctl -n vm.loadavg)"
+      sleep 10
+    done
+    echo "::warning::Nach 10 Minuten läuft immer noch ein anderer Build."
+
+jobs:
+  ipa:
+    runs-on: [self-hosted, macOS, weihnachten]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Xcode-Projekt erzeugen
+        run: |
+          xcodebuild -version
+          xcodegen generate --spec project.yml
+
+      - name: Warten, bis der Mac frei ist
+        run: bash -c "$WAIT_FOR_MAC"
+
+      - name: Ziehungslogik testen
+        working-directory: WeihnachtenSwift/Packages/GiftCore
+        run: nice swift test
+
+      # Ohne Signatur: Die IPA wird erst bei der Installation mit der eigenen Apple ID signiert.
+      - name: Archivieren
+        run: |
+          rm -rf "$RUNNER_TEMP/Weihnachten.xcarchive"
+          nice xcodebuild archive -quiet \
+            -project Weihnachten.xcodeproj -scheme Weihnachten -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Weihnachten.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: IPA packen und prüfen
+        run: |
+          APP="$RUNNER_TEMP/Weihnachten.xcarchive/Products/Applications/Weihnachten.app"
+          ls -l "$APP"
+          test -f "$APP/Assets.car" || { echo "::error::Assets.car fehlt, das Icon wurde nicht übersetzt"; exit 1; }
+          xcrun assetutil --info "$APP/Assets.car" > "$RUNNER_TEMP/assets.json"
+          grep -E '"(AssetType|Name|Appearance|RenditionName)"' "$RUNNER_TEMP/assets.json" | sort | uniq -c
+          plutil -p "$APP/Info.plist"
+          xcrun vtool -show-build "$APP/Weihnachten"
+          rm -rf "$RUNNER_TEMP/ipa" && mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry Weihnachten.ipa Payload)
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Weihnachten-ipa
+          path: ${{ runner.temp }}/ipa/Weihnachten.ipa
+          if-no-files-found: error
+
+  # Eigener Job, damit die IPA schon bereitliegt, während der Simulator noch arbeitet.
+  bilder:
+    needs: ipa
+    runs-on: [self-hosted, macOS, weihnachten]
+    timeout-minutes: 60
+    env:
+      SIM_NAME: Weihnachten-Test
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Testprogramm bauen
+        run: |
+          bash -c "$WAIT_FOR_MAC"
+          xcodegen generate --quiet --spec project.yml
+          nice xcodebuild build-for-testing -quiet \
+            -project Weihnachten.xcodeproj -scheme Shots -configuration Debug \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/dd" ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO
+
+      - name: Oberfläche im Simulator durchspielen
+        run: |
+          bash -c "$WAIT_FOR_MAC"
+          rm -rf "$RUNNER_TEMP/shots.xcresult" "$RUNNER_TEMP/shots"
+          xcrun simctl delete "$SIM_NAME" 2>/dev/null || true
+          UDID="$(xcrun simctl create "$SIM_NAME" "iPhone 17 Pro")"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" >/dev/null
+          xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array de
+          xcodebuild test-without-building \
+            -project Weihnachten.xcodeproj -scheme Shots \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/shots.xcresult" | grep -E "error:|Test Case|SUCCEEDED|FAILED"
+
+      - name: Bilder exportieren und aufräumen
+        if: always()
+        run: |
+          xcrun simctl shutdown "$SIM_NAME" 2>/dev/null || true
+          xcrun simctl delete "$SIM_NAME" 2>/dev/null || true
+          test -d "$RUNNER_TEMP/shots.xcresult" || exit 0
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/shots.xcresult" --output-path "$RUNNER_TEMP/shots"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Bilder
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore

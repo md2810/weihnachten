@@ -1,0 +1,5 @@
+version: 1
+bundleID: com.md.weihnachten
+product: Weihnachten
+infoPath: Support/Info.plist
+iconPath: Support/AppIcon.png
