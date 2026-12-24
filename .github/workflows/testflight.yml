@@ -58,6 +58,8 @@ jobs:
             -archivePath "$RUNNER_TEMP/Unwrappy.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO
+          PLIST="$RUNNER_TEMP/Unwrappy.xcarchive/Products/Applications/Unwrappy.app/Info.plist"
+          [ "$(plutil -extract UIDeviceFamily json -o - "$PLIST")" = "[1]" ] || { echo "::error::Die App ist nicht auf das iPhone beschränkt"; exit 1; }
 
       # Erst jetzt, damit der Schlüssel beim Kompilieren noch nicht auf der Platte liegt.
       - name: Schlüssel ablegen

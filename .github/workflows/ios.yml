@@ -69,6 +69,7 @@ jobs:
           xcrun assetutil --info "$APP/Assets.car" > "$RUNNER_TEMP/assets.json"
           grep -E '"(AssetType|Name|Appearance|RenditionName)"' "$RUNNER_TEMP/assets.json" | sort | uniq -c
           plutil -p "$APP/Info.plist"
+          [ "$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist")" = "[1]" ] || { echo "::error::Die App ist nicht auf das iPhone beschränkt"; exit 1; }
           for FILE in en.lproj/Localizable.strings en.lproj/Localizable.stringsdict \
                       de.lproj/Localizable.strings de.lproj/Localizable.stringsdict PrivacyInfo.xcprivacy; do
             test -f "$APP/$FILE" || { echo "::error::$FILE fehlt in der App"; exit 1; }
@@ -88,7 +89,7 @@ jobs:
   bilder:
     needs: ipa
     runs-on: [self-hosted, macOS, weihnachten]
-    timeout-minutes: 60
+    timeout-minutes: 100
     env:
       SIM_NAME: Unwrappy-Test
     steps:
@@ -103,27 +104,45 @@ jobs:
             -destination "generic/platform=iOS Simulator" \
             -derivedDataPath "$RUNNER_TEMP/dd" ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO
 
-      - name: Oberfläche im Simulator durchspielen
+      - name: Simulator starten
+        timeout-minutes: 25
         run: |
           bash -c "$WAIT_FOR_MAC"
-          rm -rf "$RUNNER_TEMP/shots.xcresult" "$RUNNER_TEMP/shots"
+          rm -rf "$RUNNER_TEMP/shots" "$RUNNER_TEMP"/shots-*.xcresult
           xcrun simctl delete "$SIM_NAME" 2>/dev/null || true
           UDID="$(xcrun simctl create "$SIM_NAME" "iPhone 17 Pro")"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" >/dev/null
+          xcrun simctl bootstatus "$UDID"
+
+      # Jede Sprache einzeln: Bricht eine ab, bleiben die Bilder der anderen erhalten.
+      - name: Englisch durchspielen
+        timeout-minutes: 25
+        run: &durchspielen |
           xcodebuild test-without-building \
             -project Unwrappy.xcodeproj -scheme Shots \
             -destination "platform=iOS Simulator,id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
-            -resultBundlePath "$RUNNER_TEMP/shots.xcresult" | grep -E "error:|Test Case|SUCCEEDED|FAILED"
+            -only-testing:"ShotTests/ShotTests/$TEST" \
+            -resultBundlePath "$RUNNER_TEMP/shots-$TEST.xcresult" | grep --line-buffered -E "error:|Test Case|SUCCEEDED|FAILED"
+        env:
+          TEST: testEnglish
 
-      - name: Bilder exportieren und aufräumen
+      - name: Deutsch mit größter Schrift durchspielen
+        if: ${{ !cancelled() && env.UDID != '' }}
+        timeout-minutes: 25
+        run: *durchspielen
+        env:
+          TEST: testGermanWithLargestText
+
+      - name: Bilder exportieren
         if: always()
+        timeout-minutes: 5
         run: |
-          xcrun simctl shutdown "$SIM_NAME" 2>/dev/null || true
-          xcrun simctl delete "$SIM_NAME" 2>/dev/null || true
-          test -d "$RUNNER_TEMP/shots.xcresult" || exit 0
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/shots.xcresult" --output-path "$RUNNER_TEMP/shots"
+          for RESULT in "$RUNNER_TEMP"/shots-*.xcresult; do
+            [ -d "$RESULT" ] || continue
+            xcrun xcresulttool export attachments --path "$RESULT" --output-path "$RUNNER_TEMP/shots/$(basename "$RESULT" .xcresult)" || true
+          done
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -131,3 +150,11 @@ jobs:
           name: Bilder
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
+
+      # Zuletzt, weil simctl auf einem überlasteten Mac hängen kann.
+      - name: Simulator entfernen
+        if: always()
+        timeout-minutes: 5
+        run: |
+          xcrun simctl shutdown "$SIM_NAME" 2>/dev/null || true
+          xcrun simctl delete "$SIM_NAME" 2>/dev/null || true
