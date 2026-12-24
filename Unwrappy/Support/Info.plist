@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>de</string>
+	<string>en</string>
 	<key>CFBundleLocalizations</key>
-	<array><string>de</string></array>
+	<array><string>en</string><string>de</string></array>
 	<key>CFBundleDisplayName</key>
-	<string>Weihnachten</string>
+	<string>Unwrappy</string>
 	<key>CFBundleName</key>
-	<string>Weihnachten</string>
+	<string>Unwrappy</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.0.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundlePrimaryIcon</key>

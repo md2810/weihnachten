@@ -12,9 +12,9 @@ final class GiftStore {
     }
 
     @ObservationIgnored private let file: URL
-    @ObservationIgnored private let logger = Logger(subsystem: "com.md.weihnachten", category: "store")
+    @ObservationIgnored private let logger = Logger(subsystem: "dev.md28.unwrappy", category: "store")
 
-    init(file: URL = .applicationSupportDirectory.appending(path: "runde.json")) {
+    init(file: URL = .applicationSupportDirectory.appending(path: "round.json")) {
         self.file = file
         self.round = GiftRound()
         self.round = load()

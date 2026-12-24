@@ -47,7 +47,7 @@ private extension UIColor {
     }
 }
 
-/// „1 Geschenk“, „4 Geschenke“
+/// „1 present“, „4 presents“. Ein- und Mehrzahl stehen in den Localizable.stringsdict.
 func giftCount(_ count: Int) -> String {
-    count == 1 ? "1 Geschenk" : "\(count.formatted()) Geschenke"
+    String(localized: "\(count) presents")
 }

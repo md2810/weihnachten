@@ -1,0 +1,9 @@
+version: 1
+bundleID: dev.md28.unwrappy
+product: Unwrappy
+infoPath: Support/Info.plist
+iconPath: Support/AppIcon.png
+resources:
+  - Support/en.lproj
+  - Support/de.lproj
+  - Support/PrivacyInfo.xcprivacy

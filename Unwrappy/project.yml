@@ -1,41 +1,47 @@
 # Xcode-Projekt für den Mac-Build (XcodeGen). xtool nutzt stattdessen Package.swift und xtool.yml.
-name: Weihnachten
+name: Unwrappy
 options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
-  developmentLanguage: de
+  developmentLanguage: en
   defaultConfig: Release
 
 settings:
   base:
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "26.0"
-    MARKETING_VERSION: "2.0.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
-    TARGETED_DEVICE_FAMILY: "1,2"
+    # Nur iPhone: Sonst verlangt der App Store auch iPad-Bilder. Das iPad lässt sich später ergänzen, aber nie wieder entfernen.
+    TARGETED_DEVICE_FAMILY: "1"
 
 packages:
   GiftCore:
     path: Packages/GiftCore
 
 targets:
-  Weihnachten:
+  Unwrappy:
     type: application
     platform: iOS
     sources:
-      - path: Sources/Weihnachten
+      - path: Sources/Unwrappy
       # Icon Composer: actool erzeugt daraus das Liquid-Glass-Icon samt dunkler und getönter Fassung.
       - path: Support/AppIcon.icon
         type: file
+        buildPhase: resources
+      - path: Support/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Support
+        includes: ["**/*.lproj/**"]
         buildPhase: resources
     dependencies:
       - package: GiftCore
     settings:
       base:
-        PRODUCT_NAME: Weihnachten
-        PRODUCT_BUNDLE_IDENTIFIER: com.md.weihnachten
+        PRODUCT_NAME: Unwrappy
+        PRODUCT_BUNDLE_IDENTIFIER: dev.md28.unwrappy
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: "YES"
         INFOPLIST_FILE: Support/Info.plist
@@ -47,24 +53,24 @@ targets:
     sources:
       - path: ShotTests
     dependencies:
-      - target: Weihnachten
+      - target: Unwrappy
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.md.weihnachten.shottests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.md28.unwrappy.shottests
         GENERATE_INFOPLIST_FILE: "YES"
 
 schemes:
-  Weihnachten:
+  Unwrappy:
     build:
       targets:
-        Weihnachten: all
+        Unwrappy: all
     archive:
       config: Release
       revealArchiveInOrganizer: false
   Shots:
     build:
       targets:
-        Weihnachten: all
+        Unwrappy: all
         ShotTests: [test]
     test:
       config: Debug

@@ -7,7 +7,7 @@ struct GiftTag: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Text("Für")
+            Text("For")
                 .font(.system(.title3, design: .serif).italic())
                 .foregroundStyle(Color.tagInkSecondary)
             Text(name)

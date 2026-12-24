@@ -1,0 +1,95 @@
+name: TestFlight
+
+# Startet nur durch ein Tag, das der Besitzer pusht. Fremde Pull Requests lösen hier nichts aus
+# und bekommen von GitHub auch keine Secrets.
+#   git tag tf/probe-1 && git push origin tf/probe-1    nur signieren; legt die Bundle-ID bei Apple an
+#   git tag tf/1.0.0-1 && git push origin tf/1.0.0-1    signieren und zu TestFlight hochladen
+on:
+  push:
+    tags: ["tf/*"]
+
+permissions:
+  contents: read
+
+concurrency: testflight
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+    working-directory: Unwrappy
+
+jobs:
+  testflight:
+    runs-on: [self-hosted, macOS, weihnachten]
+    timeout-minutes: 90
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Secrets und Version prüfen
+        env:
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          for VAR in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 APPLE_TEAM_ID; do
+            [ -n "${!VAR}" ] || { echo "::error::Das GitHub-Secret $VAR fehlt"; exit 1; }
+          done
+          VERSION="${GITHUB_REF_NAME#tf/}"; VERSION="${VERSION%%-*}"
+          [ "$VERSION" = probe ] && VERSION=1.0.0
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag bitte als tf/1.0.0-1 schreiben"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Version $VERSION, Build $GITHUB_RUN_NUMBER"
+
+      - name: Ziehungslogik testen
+        working-directory: Unwrappy/Packages/GiftCore
+        run: nice swift test
+
+      # Wie bei Cruisy ohne Signatur: Sonst legt jeder Lauf ein neues Entwicklerzertifikat an.
+      # Der Export signiert danach für die Verteilung.
+      - name: Archivieren
+        run: |
+          xcodegen generate --spec project.yml
+          rm -rf "$RUNNER_TEMP/Unwrappy.xcarchive" "$RUNNER_TEMP/export"
+          nice xcodebuild archive -quiet \
+            -project Unwrappy.xcodeproj -scheme Unwrappy -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Unwrappy.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO
+
+      # Erst jetzt, damit der Schlüssel beim Kompilieren noch nicht auf der Platte liegt.
+      - name: Schlüssel ablegen
+        env:
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          umask 077
+          printf %s "$ASC_KEY_P8_BASE64" | tr -d '[:space:]' | base64 -D > "$RUNNER_TEMP/AuthKey.p8"
+          grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/AuthKey.p8" || { echo "::error::ASC_KEY_P8_BASE64 ist keine .p8-Datei in Base64"; exit 1; }
+          for GOAL in export upload; do
+            cp ci/ExportOptions.plist "$RUNNER_TEMP/$GOAL.plist"
+            /usr/libexec/PlistBuddy -c "Add :teamID string $APPLE_TEAM_ID" -c "Add :destination string $GOAL" "$RUNNER_TEMP/$GOAL.plist"
+          done
+
+      - name: Signieren
+        run: |
+          xcodebuild -exportArchive -allowProvisioningUpdates \
+            -archivePath "$RUNNER_TEMP/Unwrappy.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls -l "$RUNNER_TEMP/export"
+
+      - name: Zu TestFlight hochladen
+        if: ${{ !startsWith(github.ref_name, 'tf/probe') }}
+        run: |
+          xcodebuild -exportArchive -allowProvisioningUpdates \
+            -archivePath "$RUNNER_TEMP/Unwrappy.xcarchive" -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/upload.plist" \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Schlüssel entfernen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/export.plist" "$RUNNER_TEMP/upload.plist"

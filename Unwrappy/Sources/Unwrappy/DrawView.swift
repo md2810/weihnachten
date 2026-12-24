@@ -22,7 +22,7 @@ struct DrawView: View {
                 GiftTag(name: isRevealed || !showsReel ? draw.name : draw.reel[step])
                     .rotationEffect(.degrees(swing), anchor: UnitPoint(x: 0.5, y: -1))
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(isRevealed ? "\(draw.name) packt aus" : "Das Los wird gezogen")
+                    .accessibilityLabel(isRevealed ? Text("\(draw.name) is next") : Text("Drawing a name"))
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($tagIsFocused)
 
@@ -52,11 +52,11 @@ struct DrawView: View {
 
     private var outcome: String {
         if draw.giftsLeftInTotal == 0 {
-            return "Das ist das letzte Geschenk. Frohe Weihnachten!"
+            return String(localized: "This is the very last present. Enjoy!")
         }
         return draw.giftsLeftForPerson == 0
-            ? "Das ist das letzte Geschenk für \(draw.name)."
-            : "Danach noch \(giftCount(draw.giftsLeftForPerson)) für \(draw.name)."
+            ? String(localized: "This is the last present for \(draw.name).")
+            : String(localized: "\(draw.giftsLeftForPerson) more for \(draw.name) after this.")
     }
 
     private var actions: some View {
@@ -69,15 +69,15 @@ struct DrawView: View {
                 store.putBack(draw)
                 dismiss()
             } label: {
-                Text("Zurücklegen").frame(maxWidth: .infinity)
+                Text("Put Back").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)
-            .accessibilityHint("Nimmt die Ziehung zurück und zählt das Geschenk nicht")
+            .accessibilityHint("Undoes the draw without counting the present")
 
             Button {
                 dismiss()
             } label: {
-                Text("Fertig").frame(maxWidth: .infinity)
+                Text("Done").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
         }

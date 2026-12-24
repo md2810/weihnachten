@@ -3,21 +3,21 @@
 import PackageDescription
 
 let package = Package(
-    name: "Weihnachten",
+    name: "Unwrappy",
     platforms: [
         .iOS("26.0"),
         .macOS(.v14),
     ],
     products: [
         // xtool: genau ein Library-Produkt = die App.
-        .library(name: "Weihnachten", targets: ["Weihnachten"]),
+        .library(name: "Unwrappy", targets: ["Unwrappy"]),
     ],
     dependencies: [
         .package(path: "Packages/GiftCore"),
     ],
     targets: [
         .target(
-            name: "Weihnachten",
+            name: "Unwrappy",
             dependencies: [.product(name: "GiftCore", package: "GiftCore")],
             swiftSettings: [.swiftLanguageMode(.v5)],
             // SDK-Version im Binary festhalten, sonst zeigt iOS das alte Design statt Liquid Glass.

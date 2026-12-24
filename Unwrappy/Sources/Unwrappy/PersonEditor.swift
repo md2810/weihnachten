@@ -50,7 +50,7 @@ struct PersonEditor: View {
                         .onSubmit { focus = .gifts }
 
                     HStack(spacing: 12) {
-                        TextField("Anzahl Geschenke", text: $giftsText)
+                        TextField("Number of Presents", text: $giftsText)
                             .keyboardType(.numberPad)
                             .monospacedDigit()
                             .focused($focus, equals: .gifts)
@@ -58,41 +58,41 @@ struct PersonEditor: View {
                                 let digits = String(text.filter { ("0"..."9").contains($0) }.prefix(3))
                                 if digits != text { giftsText = digits }
                             }
-                        Stepper("Anzahl Geschenke", onIncrement: increment, onDecrement: decrement)
+                        Stepper("Number of Presents", onIncrement: increment, onDecrement: decrement)
                             .labelsHidden()
                             .accessibilityValue(giftCount(gifts ?? 0))
                     }
                 } footer: {
-                    Text("Je mehr Geschenke jemand hat, desto öfter fällt das Los auf diese Person.")
+                    Text("The more presents someone has, the more likely they are to be drawn.")
                 }
 
                 if let person {
                     Section {
-                        Button("Person entfernen", role: .destructive) { confirmsRemoval = true }
+                        Button("Remove Person", role: .destructive) { confirmsRemoval = true }
                             .confirmationDialog(
-                                "\(person.name) entfernen?",
+                                "Remove \(person.name)?",
                                 isPresented: $confirmsRemoval,
                                 titleVisibility: .visible
                             ) {
-                                Button("Entfernen", role: .destructive) {
+                                Button("Remove", role: .destructive) {
                                     store.remove(person.id)
                                     dismiss()
                                 }
-                                Button("Abbrechen", role: .cancel) {}
+                                Button("Cancel", role: .cancel) {}
                             } message: {
-                                Text("Die Geschenke dieser Person sind dann nicht mehr im Lostopf.")
+                                Text("This person’s presents will no longer be in the draw.")
                             }
                     }
                 }
             }
-            .navigationTitle(person == nil ? "Neue Person" : "Bearbeiten")
+            .navigationTitle(person == nil ? "New Person" : "Edit Person")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() }
+                    Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(person == nil ? "Hinzufügen" : "Sichern", systemImage: "checkmark", action: save)
+                    Button(person == nil ? "Add" : "Save", systemImage: "checkmark", action: save)
                         .buttonStyle(.glassProminent)
                         .disabled(!isValid)
                 }

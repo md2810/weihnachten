@@ -11,11 +11,11 @@ struct GiftListView: View {
             Group {
                 if store.people.isEmpty { emptyState } else { list }
             }
-            .navigationTitle("Geschenke")
+            .navigationTitle("Presents")
             .navigationSubtitle(summary)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Person hinzufügen", systemImage: "plus") { editor = .add }
+                    Button("Add Person", systemImage: "plus") { editor = .add }
                 }
             }
         }
@@ -28,10 +28,10 @@ struct GiftListView: View {
             ForEach(store.people) { person in
                 PersonRow(person: person) { editor = .edit(person) }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button("Entfernen", systemImage: "trash", role: .destructive) {
+                        Button("Remove", systemImage: "trash", role: .destructive) {
                             withAnimation { store.remove(person.id) }
                         }
-                        Button("Bearbeiten", systemImage: "pencil") { editor = .edit(person) }
+                        Button("Edit", systemImage: "pencil") { editor = .edit(person) }
                     }
             }
             .onMove { store.move(from: $0, to: $1) }
@@ -41,17 +41,17 @@ struct GiftListView: View {
 
     private var summary: String {
         if store.people.isEmpty { return "" }
-        return store.totalGifts == 0 ? "Alles ausgepackt. Frohe Weihnachten!" : "Noch \(giftCount(store.totalGifts))"
+        return store.totalGifts == 0 ? String(localized: "All unwrapped") : String(localized: "\(store.totalGifts) presents left")
     }
 
     private var emptyState: some View {
         CenteredScrollView {
             ContentUnavailableView {
-                Label("Wer packt aus?", systemImage: "gift")
+                Label("Who’s Unwrapping?", systemImage: "gift")
             } description: {
-                Text("Füge alle hinzu, für die Geschenke unter dem Baum liegen. Danach entscheidet das Los, wer als Nächstes auspackt.")
+                Text("Add everyone who has presents to open. Then a random draw decides who goes next.")
             } actions: {
-                Button("Person hinzufügen") { editor = .add }
+                Button("Add Person") { editor = .add }
                     .buttonStyle(.glassProminent)
                     .controlSize(.large)
             }
@@ -65,7 +65,7 @@ struct GiftListView: View {
             guard draw == nil else { return }
             draw = store.draw()
         } label: {
-            Label("Geschenk ziehen", systemImage: "gift.fill")
+            Label("Draw a Present", systemImage: "gift.fill")
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.glassProminent)
@@ -95,7 +95,7 @@ private struct PersonRow: View {
                     Text(person.name)
                         .font(.headline)
                         .foregroundStyle(.primary)
-                    Text(person.gifts == 0 ? "Alles ausgepackt" : giftCount(person.gifts))
+                    Text(person.gifts == 0 ? String(localized: "All unwrapped") : giftCount(person.gifts))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -105,9 +105,9 @@ private struct PersonRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Öffnet die Bearbeitung")
+            .accessibilityHint("Opens the editor")
 
-            Stepper("Geschenke für \(person.name)", value: gifts, in: 0...GiftRound.maximumGifts)
+            Stepper("Presents for \(person.name)", value: gifts, in: 0...GiftRound.maximumGifts)
                 .labelsHidden()
                 .accessibilityValue(giftCount(person.gifts))
         }
