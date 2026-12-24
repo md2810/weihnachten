@@ -89,15 +89,24 @@ jobs:
   bilder:
     needs: ipa
     runs-on: [self-hosted, macOS, weihnachten]
-    timeout-minutes: 100
+    timeout-minutes: 220
     env:
       SIM_NAME: Unwrappy-Test
     steps:
       - uses: actions/checkout@v7
 
+      # Zwei Simulatoren gleichzeitig überfordern den Mac. Lieber keine Bilder als einen Cruisy-Test ausbremsen.
+      - name: Warten, bis der Mac frei ist
+        run: |
+          for i in $(seq 1 240); do
+            pgrep -x xcodebuild >/dev/null || exit 0
+            [ $((i % 20)) -eq 1 ] && echo "Ein anderer Build oder Test läuft noch, Last: $(sysctl -n vm.loadavg)"
+            sleep 30
+          done
+          echo "::error::Der Mac war zwei Stunden lang belegt"; exit 1
+
       - name: Testprogramm bauen
         run: |
-          bash -c "$WAIT_FOR_MAC"
           xcodegen generate --quiet --spec project.yml
           nice xcodebuild build-for-testing -quiet \
             -project Unwrappy.xcodeproj -scheme Shots -configuration Debug \
